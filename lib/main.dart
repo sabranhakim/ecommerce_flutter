@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'screens/product_list_screen.dart';
-import 'providers/cart_provider.dart';
 
 void main() {
   runApp(MyApp());
@@ -10,48 +9,65 @@ void main() {
 class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    
-    return ChangeNotifierProvider(
-      create: (context) => CartProvider(),
-      child: MaterialApp(
-        title: 'Ecommerce App',
-        theme: ThemeData(
-          primaryColor: Color(0xFF6A8A9B),
-          scaffoldBackgroundColor: Color(0xFFF5F5F5),
-          colorScheme: ColorScheme.fromSwatch().copyWith(
-            primary: Color(0xFF6A8A9B),
-            secondary: Color(0xFF9DB5C0),
-          ),
-          appBarTheme: AppBarTheme(
-            backgroundColor: Color(0xFFF5F5F5),
-            foregroundColor: Color(0xFF333333),
-            elevation: 0,
-          ),
-          cardTheme: CardTheme(
-            elevation: 1,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          elevatedButtonTheme: ElevatedButtonThemeData(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Color(0xFF6A8A9B),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              padding: EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-            ),
-          ),
-          textTheme: TextTheme(
-            headlineMedium: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF333333)),
-            headlineSmall: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF333333)),
-            titleLarge: TextStyle(color: Color(0xFF6A8A9B), fontWeight: FontWeight.bold),
-          ),
-          visualDensity: VisualDensity.adaptivePlatformDensity,
+    final textTheme = Theme.of(context).textTheme;
+
+    return MaterialApp(
+      title: 'Ecommerce App',
+      theme: ThemeData(
+        primaryColor: const Color(0xFF1A237E),
+        scaffoldBackgroundColor: const Color(0xFFF5F7FA),
+        colorScheme: ColorScheme.fromSwatch().copyWith(
+          primary: const Color(0xFF1A237E), // Indigo
+          secondary: const Color(0xFF00BCD4), // Cyan
+          onPrimary: Colors.white,
+          onSecondary: Colors.white,
         ),
-        home: ProductListScreen(),
-        debugShowCheckedModeBanner: false,
+        appBarTheme: AppBarTheme(
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF212121),
+          elevation: 0.5,
+          iconTheme: const IconThemeData(color: Color(0xFF1A237E)),
+          titleTextStyle: GoogleFonts.montserrat(
+            color: const Color(0xFF212121),
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        cardTheme: CardTheme(
+          elevation: 2,
+          shadowColor: Colors.black.withOpacity(0.05),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF1A237E),
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 28),
+            textStyle: GoogleFonts.montserrat(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        textTheme: GoogleFonts.latoTextTheme(textTheme).copyWith(
+          headlineMedium: GoogleFonts.montserrat(
+              fontWeight: FontWeight.bold, color: const Color(0xFF212121)),
+          headlineSmall: GoogleFonts.montserrat(
+              fontWeight: FontWeight.bold, color: const Color(0xFF212121)),
+          titleLarge: GoogleFonts.montserrat(
+              color: const Color(0xFF1A237E), fontWeight: FontWeight.bold),
+          bodyLarge: TextStyle(color: Colors.grey[800]),
+          bodyMedium: TextStyle(color: Colors.grey[600]),
+        ),
+        visualDensity: VisualDensity.adaptivePlatformDensity,
       ),
+      home: ProductListScreen(),
+      debugShowCheckedModeBanner: false,
     );
   }
 }

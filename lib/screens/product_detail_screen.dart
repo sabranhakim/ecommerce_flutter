@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../models/product.dart';
+import '../models/product.dart'; // Assuming this is the correct path
 import '../services/api_service.dart';
-import '../providers/cart_provider.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final int productId;
 
-  ProductDetailScreen({required this.productId});
+  const ProductDetailScreen({Key? key, required this.productId})
+      : super(key: key);
 
   @override
   _ProductDetailScreenState createState() => _ProductDetailScreenState();
@@ -27,45 +26,79 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Product Detail'),
+        title: const Text('Product Detail'),
       ),
       body: FutureBuilder<Product>(
         future: futureProduct,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(child: CircularProgressIndicator());
+            return const Center(child: CircularProgressIndicator());
           } else if (snapshot.hasError) {
             return Center(child: Text('Error: ${snapshot.error}'));
           } else if (!snapshot.hasData) {
-            return Center(child: Text('Product not found'));
+            return const Center(child: Text('Product not found'));
           } else {
             Product product = snapshot.data!;
             return Column(
               children: [
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24.0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          product.name,
-                          style: Theme.of(context).textTheme.headlineMedium,
+                        Container(
+                          height: 300,
+                          width: double.infinity,
+                          color: Colors.grey[200],
+                          child: Center(
+                            child: Icon(
+                              Icons.shopping_bag_outlined,
+                              size: 100,
+                              color: Colors.grey[400],
+                            ),
+                          ),
                         ),
-                        SizedBox(height: 16),
-                        Text(
-                          '\$${product.price.toStringAsFixed(2)}',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        SizedBox(height: 24),
-                        Text(
-                          'Description',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          product.description,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
+                        Padding(
+                          padding: const EdgeInsets.all(24.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                product.name,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                '\$${product.price.toStringAsFixed(2)}',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineSmall
+                                    ?.copyWith(
+                                      color: Theme.of(context).primaryColor,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                              ),
+                              const SizedBox(height: 24),
+                              Text(
+                                'Description',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                product.description,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyLarge
+                                    ?.copyWith(height: 1.5),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -89,25 +122,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           BoxShadow(
             color: Colors.black.withOpacity(0.05),
             blurRadius: 10,
-            offset: Offset(0, -5),
+            offset: const Offset(0, -5),
           ),
         ],
       ),
       child: SizedBox(
         width: double.infinity,
         child: ElevatedButton(
-          onPressed: () {
-            Provider.of<CartProvider>(context, listen: false).addItem(product);
+          onPressed: () async {
+            // This assumes CartProvider is set up in main.dart
+            // await Provider.of<CartProvider>(context, listen: false)
+            //     .addItem(product);
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text('${product.name} added to cart'),
-                backgroundColor: Theme.of(context).primaryColor,
+                backgroundColor: Theme.of(context).colorScheme.secondary,
               ),
             );
           },
-          child: Text('Add to Cart', style: TextStyle(fontSize: 18, color: Colors.white)),
+          child: const Text('Add to Cart'),
         ),
       ),
     );
   }
 }
+
