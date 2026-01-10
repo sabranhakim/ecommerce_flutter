@@ -1,157 +1,181 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../models/review.dart';
 import '../services/review_service.dart';
-import 'add_review_screen.dart'; // Will create this next
+import '../user/services/auth_service.dart';
+import 'add_review_screen.dart';
+import 'edit_review_screen.dart';
 
 class AllReviewsScreen extends StatefulWidget {
-  const AllReviewsScreen({Key? key}) : super(key: key);
+  final int? productId;
+
+  const AllReviewsScreen({super.key, this.productId});
 
   @override
-  _AllReviewsScreenState createState() => _AllReviewsScreenState();
+  State<AllReviewsScreen> createState() => _AllReviewsScreenState();
 }
 
 class _AllReviewsScreenState extends State<AllReviewsScreen> {
   final ReviewService _reviewService = ReviewService();
-  late Future<List<Review>> _allReviews;
+  late Future<List<Review>> _reviewsFuture;
+  late AuthService _authService;
 
   @override
   void initState() {
     super.initState();
-    _loadAllReviews();
+    _authService = Provider.of<AuthService>(context, listen: false);
+    _reviewsFuture = _reviewService.getReviews();
   }
 
-  void _loadAllReviews() {
+  Future<void> _refreshReviews() async {
     setState(() {
-      _allReviews = _reviewService.getReviews();
+      _reviewsFuture = _reviewService.getReviews();
     });
   }
 
+  Future<void> _deleteReview(BuildContext context, Review review) async {
+    final currentUser = _authService.user;
+
+    if (currentUser == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('User not logged in')));
+      return;
+    }
+
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (_) => AlertDialog(
+            title: const Text('Delete Review'),
+            content: const Text('Are you sure?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () async {
+                  try {
+                    await _reviewService.deleteReview(
+                      review.id,
+                       int.parse(currentUser.id), // ✅ INI YANG BENAR
+                    );
+
+                    if (!mounted) return;
+
+                    Navigator.pop(context);
+
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Review deleted')),
+                    );
+
+                    _refreshReviews();
+                  } catch (e) {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text(e.toString())));
+                  }
+                },
+                child: const Text(
+                  'Delete',
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+            ],
+          ),
+    );
+  }
+
+
+
   @override
   Widget build(BuildContext context) {
+    final currentUser = _authService.user;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('All Reviews'),
-      ),
       body: FutureBuilder<List<Review>>(
-        future: _allReviews,
+        future: _reviewsFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
-          } else if (snapshot.hasError) {
+          }
+          if (snapshot.hasError) {
             return Center(child: Text('Error: ${snapshot.error}'));
-          } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(
-                child: Text('No reviews available.',
-                    style: TextStyle(fontSize: 16, color: Colors.grey)));
+          }
+          if (!snapshot.hasData || snapshot.data!.isEmpty) {
+            return const Center(child: Text('No reviews'));
           }
 
           final reviews = snapshot.data!;
           return ListView.builder(
-            padding: const EdgeInsets.symmetric(vertical: 8.0),
             itemCount: reviews.length,
-            itemBuilder: (context, index) {
-              final review = reviews[index];
-              return InkWell(
-                onTap: () => _showReviewDetailDialog(context, review),
-                child: Card(
-                  margin: const EdgeInsets.symmetric(
-                      horizontal: 16.0, vertical: 8.0),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.all(16.0),
-                    leading: CircleAvatar(
-                      backgroundColor: Theme.of(context).primaryColor,
-                      foregroundColor: Colors.white,
-                      child: Text(
-                        review.rating.toString(),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    title: Text(
-                      review.review,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 4.0),
-                      child: Text(
-                        'Product ID: ${review.productId}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: List.generate(5, (i) {
-                        return Icon(
-                          i < review.rating ? Icons.star : Icons.star_border,
-                          color: Colors.amber,
-                          size: 16,
-                        );
-                      }),
-                    ),
-                  ),
+            itemBuilder: (_, i) {
+              final review = reviews[i];
+              final isOwner =
+                  currentUser != null && currentUser.id == review.userId;
+
+              return Card(
+                margin: const EdgeInsets.all(12),
+                child: ListTile(
+                  title: Text(review.review),
+                  subtitle: Text('Rating: ${review.rating}'),
+                  trailing:
+                      isOwner
+                          ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.edit,
+                                  color: Colors.blue,
+                                ),
+                                onPressed: () async {
+                                  final res = await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder:
+                                          (_) =>
+                                              EditReviewScreen(review: review),
+                                    ),
+                                  );
+                                  if (res == true) _refreshReviews();
+                                },
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete,
+                                  color: Colors.red,
+                                ),
+                                onPressed: () => _deleteReview(context, review),
+                              ),
+                            ],
+                          )
+                          : null,
                 ),
               );
             },
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddReviewScreen()),
-          );
-          if (result == true) {
-            _loadAllReviews(); // Refresh reviews if a new one was added
-          }
-        },
-        child: const Icon(Icons.add),
-        tooltip: 'Add New Review',
-      ),
-    );
-  }
-
-  void _showReviewDetailDialog(BuildContext context, Review review) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-          title: Text('Review Details (ID: ${review.id})'),
-          content: SingleChildScrollView(
-            child: ListBody(
-              children: <Widget>[
-                Text('Product ID: ${review.productId}',
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 10),
-                Text(review.review,
-                    style: Theme.of(context).textTheme.bodyLarge),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Text('Rating: ',
-                        style: Theme.of(context).textTheme.titleSmall),
-                    ...List.generate(5, (i) {
-                      return Icon(
-                        i < review.rating ? Icons.star : Icons.star_border,
-                        color: Colors.amber,
-                        size: 20,
-                      );
-                    }),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: const Text('Close'),
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-            ),
-          ],
-        );
-      },
+      floatingActionButton:
+          widget.productId != null && currentUser?.role == 'customer'
+              ? FloatingActionButton(
+                child: const Icon(Icons.add),
+                onPressed: () async {
+                  final res = await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (_) => AddReviewScreen(productId: widget.productId!),
+                    ),
+                  );
+                  if (res == true) _refreshReviews();
+                },
+              )
+              : null,
     );
   }
 }

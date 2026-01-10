@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart'; // Import Provider
 import '../services/review_service.dart';
+import 'package:ecommerce_flutter/user/services/auth_service.dart'; // Import AuthService
 
 class AddReviewScreen extends StatefulWidget {
-  const AddReviewScreen({Key? key}) : super(key: key);
+  final int productId;
+  const AddReviewScreen({Key? key, required this.productId}) : super(key: key);
 
   @override
   _AddReviewScreenState createState() => _AddReviewScreenState();
@@ -10,36 +13,52 @@ class AddReviewScreen extends StatefulWidget {
 
 class _AddReviewScreenState extends State<AddReviewScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _productIdController = TextEditingController();
   final _reviewController = TextEditingController();
   int _rating = 3; // Default rating
 
   final ReviewService _reviewService = ReviewService();
+  AuthService? _authService; // Declare AuthService
+
+  @override
+  void initState() {
+    super.initState();
+    _authService = Provider.of<AuthService>(
+      context,
+      listen: false,
+    ); // Initialize AuthService
+  }
 
   @override
   void dispose() {
-    _productIdController.dispose();
     _reviewController.dispose();
     super.dispose();
   }
 
   void _submitReview() async {
     if (_formKey.currentState!.validate()) {
+      if (_authService?.user?.id == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('User not logged in. Cannot add review.'),
+          ),
+        );
+        return;
+      }
       try {
-        final productId = int.parse(_productIdController.text);
         await _reviewService.createReview(
-          productId: productId,
+          productId: widget.productId,
           review: _reviewController.text,
           rating: _rating,
+          userId: int.parse(_authService!.user!.id), // Pass userId
         );
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Review added successfully!')),
         );
         Navigator.pop(context, true); // Pop with true to indicate success
       } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to add review: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to add review: $e')));
       }
     }
   }
@@ -61,9 +80,7 @@ class _AddReviewScreenState extends State<AddReviewScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Add New Review'),
-      ),
+      appBar: AppBar(title: const Text('Add New Review')),
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
@@ -72,23 +89,6 @@ class _AddReviewScreenState extends State<AddReviewScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                TextFormField(
-                  controller: _productIdController,
-                  decoration: inputDecoration.copyWith(
-                    labelText: 'Product ID',
-                    hintText: 'Enter product ID',
-                  ),
-                  keyboardType: TextInputType.number,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter a product ID';
-                    }
-                    if (int.tryParse(value) == null) {
-                      return 'Please enter a valid number';
-                    }
-                    return null;
-                  },
-                ),
                 const SizedBox(height: 20),
                 TextFormField(
                   controller: _reviewController,
@@ -107,15 +107,14 @@ class _AddReviewScreenState extends State<AddReviewScreen> {
                 const SizedBox(height: 20),
                 DropdownButtonFormField<int>(
                   value: _rating,
-                  decoration: inputDecoration.copyWith(
-                    labelText: 'Rating',
-                  ),
-                  items: [1, 2, 3, 4, 5].map((rating) {
-                    return DropdownMenuItem<int>(
-                      value: rating,
-                      child: Text('$rating Star(s)'),
-                    );
-                  }).toList(),
+                  decoration: inputDecoration.copyWith(labelText: 'Rating'),
+                  items:
+                      [1, 2, 3, 4, 5].map((rating) {
+                        return DropdownMenuItem<int>(
+                          value: rating,
+                          child: Text('$rating Star(s)'),
+                        );
+                      }).toList(),
                   onChanged: (newValue) {
                     setState(() {
                       _rating = newValue!;

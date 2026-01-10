@@ -12,11 +12,13 @@ class CartItem {
   });
 
   factory CartItem.fromJson(Map<String, dynamic> json) {
+    final product = json['product'];
+
     return CartItem(
-      id: json['id'],
-      name: json['name'],
+      id: product['id'],
+      name: product['name'],
+      price: double.parse(product['price'].toString()),
       quantity: json['quantity'],
-      price: json['price'].toDouble(),
     );
   }
 }

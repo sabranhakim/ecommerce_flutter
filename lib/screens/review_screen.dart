@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart'; // Import Provider
 import '../models/review.dart';
 import '../services/review_service.dart';
+import 'package:ecommerce_flutter/user/services/auth_service.dart'; // Import AuthService
 
 class ReviewScreen extends StatefulWidget {
   final int productId;
@@ -13,11 +15,16 @@ class ReviewScreen extends StatefulWidget {
 
 class _ReviewScreenState extends State<ReviewScreen> {
   final ReviewService _reviewService = ReviewService();
+  AuthService? _authService; // Declare AuthService
   late Future<List<Review>> _reviews;
 
   @override
   void initState() {
     super.initState();
+    _authService = Provider.of<AuthService>(
+      context,
+      listen: false,
+    ); // Initialize AuthService
     _loadReviews();
   }
 
@@ -30,9 +37,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Reviews for Product ${widget.productId}'),
-      ),
+      appBar: AppBar(title: Text('Reviews for Product ${widget.productId}')),
       body: FutureBuilder<List<Review>>(
         future: _reviews,
         builder: (context, snapshot) {
@@ -42,8 +47,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
             return Center(child: Text('Error: ${snapshot.error}'));
           } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
             return const Center(
-                child: Text('No reviews yet.',
-                    style: TextStyle(fontSize: 16, color: Colors.grey)));
+              child: Text(
+                'No reviews yet.',
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+            );
           }
 
           final reviews = snapshot.data!;
@@ -56,7 +64,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 onTap: () => _showReviewDetailDialog(context, review),
                 child: Card(
                   margin: const EdgeInsets.symmetric(
-                      horizontal: 16.0, vertical: 8.0),
+                    horizontal: 16.0,
+                    vertical: 8.0,
+                  ),
                   child: ListTile(
                     contentPadding: const EdgeInsets.all(16.0),
                     leading: CircleAvatar(
@@ -88,11 +98,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddReviewDialog(context),
-        child: const Icon(Icons.add),
-        tooltip: 'Add Review',
-      ),
+      floatingActionButton:
+          _authService?.user?.role == 'customer'
+              ? FloatingActionButton(
+                onPressed: () => _showAddReviewDialog(context),
+                child: const Icon(Icons.add),
+                tooltip: 'Add Review',
+              )
+              : null,
     );
   }
 
@@ -119,7 +132,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
           title: const Text('Add a New Review'),
           content: Form(
             key: _formKey,
@@ -146,12 +161,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     return DropdownButtonFormField<int>(
                       value: _rating,
                       decoration: inputDecoration.copyWith(labelText: 'Rating'),
-                      items: [1, 2, 3, 4, 5].map((rating) {
-                        return DropdownMenuItem<int>(
-                          value: rating,
-                          child: Text('$rating Star(s)'),
-                        );
-                      }).toList(),
+                      items:
+                          [1, 2, 3, 4, 5].map((rating) {
+                            return DropdownMenuItem<int>(
+                              value: rating,
+                              child: Text('$rating Star(s)'),
+                            );
+                          }).toList(),
                       onChanged: (newValue) {
                         setState(() {
                           _rating = newValue!;
@@ -174,25 +190,39 @@ class _ReviewScreenState extends State<ReviewScreen> {
               child: const Text('Submit'),
               onPressed: () {
                 if (_formKey.currentState!.validate()) {
-                  _reviewService
-                      .createReview(
-                    productId: widget.productId,
-                    review: _reviewController.text,
-                    rating: _rating,
-                  )
-                      .then((_) {
-                    Navigator.of(context).pop();
-                    _loadReviews(); // Refresh the list
+                  if (_authService?.user?.id == null) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                          content: Text('Review added successfully!')),
+                        content: Text('User not logged in. Cannot add review.'),
+                      ),
                     );
-                  }).catchError((error) {
                     Navigator.of(context).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Failed to add review: $error')),
-                    );
-                  });
+                    return;
+                  }
+                  _reviewService
+                      .createReview(
+                        productId: widget.productId,
+                        review: _reviewController.text,
+                        rating: _rating,
+                        userId: int.parse(_authService!.user!.id),
+                      )
+                      .then((_) {
+                        Navigator.of(context).pop();
+                        _loadReviews(); // Refresh the list
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Review added successfully!'),
+                          ),
+                        );
+                      })
+                      .catchError((error) {
+                        Navigator.of(context).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Failed to add review: $error'),
+                          ),
+                        );
+                      });
                 }
               },
             ),
@@ -207,21 +237,29 @@ class _ReviewScreenState extends State<ReviewScreen> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
           title: Text('Review Details (ID: ${review.id})'),
           content: SingleChildScrollView(
             child: ListBody(
               children: <Widget>[
-                Text('Product ID: ${review.productId}',
-                    style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  'Product ID: ${review.productId}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 const SizedBox(height: 10),
-                Text(review.review,
-                    style: Theme.of(context).textTheme.bodyLarge),
+                Text(
+                  review.review,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Text('Rating: ',
-                        style: Theme.of(context).textTheme.titleSmall),
+                    Text(
+                      'Rating: ',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
                     ...List.generate(5, (i) {
                       return Icon(
                         i < review.rating ? Icons.star : Icons.star_border,

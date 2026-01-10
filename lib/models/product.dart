@@ -1,4 +1,3 @@
-
 class Product {
   final int id;
   final String name;
@@ -6,7 +5,7 @@ class Product {
   final String description;
 
   Product({
-    required this.id,
+    this.id = 0, // Set a default value for id
     required this.name,
     required this.price,
     required this.description,
@@ -17,7 +16,11 @@ class Product {
       id: json['id'],
       name: json['name'],
       price: json['price'].toDouble(),
-      description: json['Description'],
+      description: json['description'],
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {'name': name, 'price': price, 'description': description};
   }
 }
